@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "runners": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 30"
+      }
+    },
+    "records": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['runnerId', 'date', 'distanceKm', 'seconds']) && newData.child('distanceKm').isNumber() && newData.child('distanceKm').val() > 0 && newData.child('seconds').isNumber() && newData.child('seconds').val() > 0 && newData.child('seconds').val() < 86400"
+      }
+    }
+  }
+}

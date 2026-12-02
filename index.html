@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TT 기록장</title>
+<meta name="theme-color" content="#ea580c">
+<script>
+/* ============================================================
+   ① 파이어베이스 설정
+   Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹) → SDK 설정의 firebaseConfig 를
+   아래 null 자리에 그대로 붙여넣으면, 이 주소로 접속한 모든 사람이 같은 DB를 씁니다.
+   (null 이면 이 기기 안에만 저장되는 '로컬 모드'로 동작합니다)
+   ============================================================ */
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCJY45x3WdaDHP5r795IDgiIDokOhBVPLE",
+  authDomain: "srt9-c9f8f.firebaseapp.com",
+  databaseURL: "https://srt9-c9f8f-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "srt9-c9f8f",
+  storageBucket: "srt9-c9f8f.firebasestorage.app",
+  messagingSenderId: "1098526272183",
+  appId: "1:1098526272183:web:5fd2fe6bd5588d9802bb32"
+};
+/* ② 관리자 메뉴 비밀번호 (원하는 값으로 바꾸세요) */
+window.ADMIN_PIN = "2026";
+</script>
+<style>
+:root{
+  --bg:#f6f5f2; --card:#ffffff; --ink:#1c1917; --sub:#78716c; --line:#e7e5e4;
+  --accent:#ea580c; --accent-ink:#ffffff; --accent-soft:#ffedd5;
+  --good:#15803d; --good-soft:#dcfce7; --bad:#b91c1c; --bad-soft:#fee2e2;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#121110; --card:#1c1a19; --ink:#f5f5f4; --sub:#a8a29e; --line:#2e2b29;
+    --accent:#fb923c; --accent-ink:#1c1917; --accent-soft:#3b2414;
+    --good:#4ade80; --good-soft:#14301e; --bad:#f87171; --bad-soft:#3a1717;
+    --shadow:none;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:10px;height:54px}
+header h1{font-size:18px;margin:0;letter-spacing:-.3px}
+header h1 span{color:var(--accent)}
+.badge{margin-left:auto;font-size:12px;padding:3px 9px;border-radius:99px;background:var(--line);color:var(--sub);white-space:nowrap}
+.badge.on{background:var(--good-soft);color:var(--good)}
+h2{font-size:16px;margin:22px 0 10px}
+.view{display:none;padding-top:14px}
+.view.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+.muted{color:var(--sub);font-size:13px}
+.label{font-size:12px;font-weight:600;color:var(--sub);margin:0 0 6px;text-transform:uppercase;letter-spacing:.3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 14px;cursor:pointer;font-weight:600;font-size:14px;min-height:38px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip.ghost{border-style:dashed;color:var(--sub);font-weight:500}
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:700;cursor:pointer;background:var(--accent);color:var(--accent-ink);min-height:46px}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--bad-soft);color:var(--bad)}
+.btn.small{padding:7px 12px;min-height:34px;font-size:13px;border-radius:10px}
+.field{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;min-height:44px}
+.field:focus,.t:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row-flex{display:flex;gap:8px;align-items:center}
+.stack>*+*{margin-top:14px}
+
+/* 입력 리스트 */
+.entry{display:grid;grid-template-columns:1fr 120px;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.entry:first-child{border-top:0}
+.entry .who b{display:block;font-size:16px}
+.entry .who small{color:var(--sub);font-size:12px}
+.t{width:100%;text-align:center;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 6px;min-height:46px}
+.t.filled{background:var(--accent-soft);border-color:var(--accent)}
+.t.err{background:var(--bad-soft);border-color:var(--bad)}
+.hint{grid-column:1/-1;font-size:12.5px;color:var(--sub);min-height:0}
+.hint:empty{display:none}
+.hint .pb{color:var(--good);font-weight:700}
+.hint .er{color:var(--bad);font-weight:600}
+.savebar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));padding:10px 0;background:linear-gradient(transparent,var(--bg) 30%)}
+.savebar .btn{width:100%;font-size:16px}
+.tip{background:var(--accent-soft);border-radius:10px;padding:9px 12px;font-size:13px}
+
+/* 랭킹/리스트 */
+.list>*{display:flex;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid var(--line);cursor:pointer}
+.list>*:first-child{border-top:0}
+.rk{width:28px;text-align:center;font-weight:800;color:var(--sub);font-variant-numeric:tabular-nums}
+.grow{flex:1;min-width:0}
+.grow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;text-align:right}
+.tm small{display:block;font-weight:500;font-size:12px;color:var(--sub)}
+.pbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.pbs .card{padding:11px 12px;cursor:pointer}
+.pbs .card.on{border-color:var(--accent);outline:1px solid var(--accent)}
+.pbs .d{font-size:12px;color:var(--sub);font-weight:600}
+.pbs .v{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+.pbs .p{font-size:12px;color:var(--sub)}
+.grow-msg{font-size:14px;margin-top:10px}
+.up{color:var(--good);font-weight:700}
+.down{color:var(--bad);font-weight:700}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:9px 4px;border-top:1px solid var(--line);font-size:14px}
+th{font-size:12px;color:var(--sub);font-weight:600;border-top:0}
+td.x{text-align:right;width:30px}
+.tag{font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--good-soft);color:var(--good);margin-left:4px}
+.iconbtn{border:0;background:none;color:var(--sub);cursor:pointer;font-size:16px;padding:4px 6px}
+.chartbox{position:relative;height:230px}
+.session{padding:12px 0;border-top:1px solid var(--line)}
+.session:first-child{border-top:0}
+.session .names{font-size:13px;color:var(--sub);margin-top:2px}
+.empty{text-align:center;color:var(--sub);padding:28px 10px}
+body:not(.admin) .admin-only{display:none!important}
+.g{font-size:11px;font-weight:700;color:var(--sub);margin-left:4px}
+
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(4,1fr);height:64px}
+nav.tabs button{border:0;background:none;cursor:pointer;color:var(--sub);font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button i{font-style:normal;font-size:21px;line-height:1}
+nav.tabs button.on{color:var(--accent)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:calc(100% - 32px);text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><h1>🏃 TT <span>기록장</span></h1><span id="mode" class="badge">불러오는 중…</span></div></header>
+
+<main class="wrap">
+  <!-- 기록 입력 -->
+  <section id="view-input" class="view active">
+    <div class="card stack">
+      <div>
+        <p class="label">날짜</p>
+        <div class="row-flex">
+          <input type="date" id="in-date" class="field" style="flex:1">
+        </div>
+        <div class="chips" style="margin-top:8px" id="date-quick"></div>
+      </div>
+      <div>
+        <p class="label">거리</p>
+        <div class="chips" id="dist-chips"></div>
+      </div>
+    </div>
+
+    <div class="row-flex" style="margin:18px 0 8px">
+      <h2 style="margin:0;flex:1">기록 입력</h2>
+      <button class="btn sec small" id="btn-paste">📋 붙여넣기</button>
+    </div>
+
+    <div id="paste-box" class="card stack" style="display:none">
+      <div class="tip">단톡방·메모장에 적어둔 기록을 통째로 붙여넣으세요. 한 줄에 <b>이름 + 기록</b>이면 됩니다.<br>예) <code>김철수 23:45</code> · <code>이영희 2510</code> · <code>박민수 1시간2분30초</code></div>
+      <textarea id="paste-text" class="field" rows="6" placeholder="김철수 23:45&#10;이영희 25:10"></textarea>
+      <div class="row-flex"><button class="btn" id="paste-apply" style="flex:1">입력칸에 채우기</button><button class="btn sec" id="paste-cancel">닫기</button></div>
+    </div>
+
+    <div class="card">
+      <input id="in-filter" class="field" placeholder="🔍 이름 검색 (선수가 많을 때)" style="margin-bottom:6px">
+      <div id="entry-list"></div>
+      <div id="entry-more"></div>
+    </div>
+    <p class="muted" style="margin:10px 2px 0">⌨️ 숫자만 입력해도 돼요: <b>2345</b> → 23:45, <b>412</b> → 4:12, <b>10230</b> → 1:02:30. Enter를 누르면 다음 사람으로 넘어갑니다.</p>
+    <div class="savebar"><button class="btn" id="btn-save" disabled>저장</button></div>
+  </section>
+
+  <!-- 랭킹 -->
+  <section id="view-rank" class="view">
+    <div class="card stack">
+      <div><p class="label">거리</p><div class="chips" id="rank-dist"></div></div>
+      <div><p class="label">기간</p><div class="chips" id="rank-period"></div></div>
+      <div><p class="label">성별</p><div class="chips" id="rank-gender"></div></div>
+    </div>
+    <h2>🏆 개인 최고기록 순위</h2>
+    <div class="card"><div class="list" id="rank-list"></div></div>
+    <h2>🗓️ 최근 훈련</h2>
+    <div class="card" id="session-list"></div>
+  </section>
+
+  <!-- 선수 목록 -->
+  <section id="view-runners" class="view">
+    <div class="card"><div class="list" id="runner-list"></div></div>
+  </section>
+
+  <!-- 선수 상세 -->
+  <section id="view-runner" class="view">
+    <div class="row-flex">
+      <button class="btn sec small" data-go="runners">← 선수 목록</button>
+      <span style="flex:1"></span>
+      <button class="btn sec small admin-only" id="btn-rename">이름 수정</button>
+    </div>
+    <h2 id="rd-name" style="font-size:22px;margin-top:16px"></h2>
+    <div class="pbs" id="rd-pbs"></div>
+    <div class="card" style="margin-top:14px">
+      <p class="label" id="rd-chart-title"></p>
+      <div class="chartbox"><canvas id="rd-chart"></canvas></div>
+      <div class="grow-msg" id="rd-grow"></div>
+    </div>
+    <h2>기록 내역</h2>
+    <div class="card"><table id="rd-table"></table></div>
+    <div style="margin-top:22px" class="admin-only"><button class="btn danger small" id="btn-delrunner">선수 삭제</button></div>
+  </section>
+
+  <!-- 관리 (어드민) -->
+  <section id="view-settings" class="view">
+    <div id="admin-lock" class="card stack">
+      <p style="margin:0"><b>🔐 관리자 메뉴</b><br><span class="muted">선수 등록·수정·삭제와 기록 삭제는 관리자만 할 수 있어요.</span></p>
+      <input id="admin-pin" class="field" type="password" inputmode="numeric" placeholder="관리자 비밀번호" autocomplete="off">
+      <button class="btn" id="admin-unlock">들어가기</button>
+    </div>
+    <div id="admin-body" style="display:none">
+    <div class="row-flex" style="margin-top:4px"><h2 style="margin:0;flex:1">👟 선수 관리</h2><button class="btn sec small" id="admin-lockbtn">🔒 잠그기</button></div>
+    <div class="card stack" style="margin-top:10px">
+      <div>
+        <p class="label">선수 한 명 추가</p>
+        <div class="row-flex">
+          <input id="ad-name" class="field" placeholder="이름" style="flex:1">
+          <select id="ad-gender" class="field" style="width:84px"><option value="">성별</option><option>남</option><option>여</option></select>
+          <button class="btn small" id="ad-add">추가</button>
+        </div>
+      </div>
+      <div>
+        <p class="label">여러 명 한 번에 등록</p>
+        <textarea id="ad-bulk" class="field" rows="4" placeholder="한 줄에 한 명: 이름 (성별)&#10;홍길동 남&#10;김영희 여"></textarea>
+        <button class="btn sec" id="ad-bulkbtn" style="width:100%;margin-top:8px">일괄 등록</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <input id="ad-filter" class="field" placeholder="🔍 이름 검색">
+      <p class="muted" id="ad-count" style="margin:8px 2px 0"></p>
+      <div class="list" id="ad-list"></div>
+    </div>
+
+    <h2>데이터 저장소</h2>
+    <div class="card stack">
+      <div id="set-status"></div>
+      <div>
+        <p class="label">파이어베이스 설정 붙여넣기 (이 기기에서 바로 시험용)</p>
+        <textarea id="set-config" class="field" rows="7" placeholder='const firebaseConfig = {&#10;  apiKey: "…",&#10;  authDomain: "…",&#10;  projectId: "…",&#10;  …&#10;};'></textarea>
+      </div>
+      <div class="row-flex"><button class="btn" id="set-save" style="flex:1">연결하기</button><button class="btn sec" id="set-clear">해제</button></div>
+      <p class="muted">팀원 모두가 같은 기록을 보려면 index.html 맨 위 <code>window.FIREBASE_CONFIG</code>에 설정을 넣고 배포하세요. (README 참고)</p>
+    </div>
+    <h2>내보내기</h2>
+    <div class="card stack">
+      <button class="btn sec" id="set-csv" style="width:100%">📥 전체 기록 CSV(엑셀) 다운로드</button>
+      <button class="btn sec" id="set-sample" style="width:100%">🧪 샘플 데이터 넣어보기 (로컬 모드 전용)</button>
+    </div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs"><div class="wrap">
+  <button data-go="input" class="on"><i>⏱️</i>기록입력</button>
+  <button data-go="rank"><i>🏆</i>랭킹</button>
+  <button data-go="runners"><i>👟</i>선수</button>
+  <button data-go="settings"><i>🔐</i>관리</button>
+</div></nav>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script type="module">
+/* ================= 유틸 ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const DEFAULT_DISTS = [1, 3, 5, 10];
+const LS_DATA = 'tt-record-data', LS_CFG = 'tt-record-firebase', LS_UI = 'tt-record-ui';
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const DOW = ['일','월','화','수','목','금','토'];
+const dateLabel = s => { const d = new Date(s + 'T00:00'); return `${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})`; };
+const lastDow = dow => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() - dow + 7) % 7)); return ymd(d); };
+const distLabel = km => `${+km}km`;
+
+/** 자유 형식 기록 → 초. 실패 시 null */
+function parseTime(input) {
+  let s = String(input ?? '').trim();
+  if (!s) return null;
+  const k = s.match(/^(?:(\d+)\s*시간)?\s*(?:(\d+)\s*분)?\s*(?:(\d+(?:\.\d+)?)\s*초)?$/);
+  if (k && (k[1] || k[2] || k[3])) return (+k[1] || 0) * 3600 + (+k[2] || 0) * 60 + (+k[3] || 0);
+  s = s.replace(/[’'′″"]/g, ':');
+  if (!s.includes(':')) s = s.replace(/\./g, ':');
+  if (/[:\s]/.test(s)) {
+    const parts = s.split(/[:\s]+/).filter(Boolean);
+    if (parts.length > 3 || parts.some(p => !/^\d+(\.\d+)?$/.test(p))) return null;
+    if (parts.slice(1).some(p => +p >= 60)) return null;
+    return parts.reduce((acc, p) => acc * 60 + +p, 0);
+  }
+  if (!/^\d+$/.test(s)) return null;
+  if (s.length <= 2) return +s * 60;                 // "23" → 23분
+  const sec = +s.slice(-2), rest = s.slice(0, -2);
+  const m = rest.length <= 2 ? +rest : +rest.slice(-2), h = rest.length <= 2 ? 0 : +rest.slice(0, -2);
+  if (sec >= 60 || (h && m >= 60)) return null;
+  return h * 3600 + m * 60 + sec;
+}
+function fmt(sec) {
+  if (sec == null || isNaN(sec)) return '-';
+  const neg = sec < 0; sec = Math.abs(sec);
+  const frac = Math.round((sec % 1) * 10); let whole = Math.floor(sec);
+  const h = Math.floor(whole / 3600), m = Math.floor(whole % 3600 / 60), s = whole % 60;
+  const body = h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  return (neg ? '-' : '') + body + (frac ? '.' + frac : '');
+}
+const pace = (sec, km) => fmt(Math.round(sec / km)) + '/km';
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+
+/* ================= 저장소 (로컬 ↔ 파이어베이스) ================= */
+const Store = {
+  mode: 'local', runners: [], records: [], fs: null,
+  async init() {
+    const cfg = getConfig();
+    if (cfg) {
+      try { await this.connect(cfg); return; }
+      catch (e) {
+        console.error(e);
+        toast(/permission/i.test(e.code || e.message) ? 'DB 접근 거부: 콘솔에서 보안 규칙을 게시해 주세요 (로컬 모드로 실행)' : '파이어베이스 연결 실패 → 로컬 모드로 실행합니다');
+      }
+    }
+    this.mode = 'local';
+    const d = JSON.parse(localStorage.getItem(LS_DATA) || '{}');
+    this.runners = d.runners || []; this.records = d.records || [];
+    render();
+  },
+  async connect(cfg) {
+    const V = '10.12.2';
+    const [appM, dbM] = await Promise.all([
+      import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
+      import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`)]);
+    const app = appM.initializeApp(cfg, 'tt-' + uid());
+    const db = dbM.getDatabase(app, cfg.databaseURL || `https://${cfg.projectId}-default-rtdb.firebaseio.com`);
+    this.fb = { ...dbM, db };
+    await new Promise((resolve, reject) => {
+      const ready = new Set();
+      const timer = setTimeout(() => reject(new Error('timeout')), 12000);
+      for (const col of ['runners', 'records']) {
+        dbM.onValue(dbM.ref(db, col), snap => {
+          this[col] = Object.entries(snap.val() || {}).map(([id, d]) => ({ ...d, id }));
+          ready.add(col);
+          if (ready.size === 2) { clearTimeout(timer); this.mode = 'firebase'; resolve(); }
+          if (this.mode === 'firebase') render();
+        }, err => { clearTimeout(timer); reject(err); });
+      }
+    });
+  },
+  /** 여러 경로를 한 번에 쓰기 (null = 삭제) */
+  async multi(col, pairs) {
+    const { update, ref, db } = this.fb;
+    for (let i = 0; i < pairs.length; i += 400) {
+      const patch = {}; pairs.slice(i, i + 400).forEach(([id, v]) => patch[`${col}/${id}`] = v);
+      await update(ref(db), patch);
+    }
+  },
+  persist() { if (this.mode === 'local') localStorage.setItem(LS_DATA, JSON.stringify({ runners: this.runners, records: this.records })); },
+  async putMany(col, objs) {
+    if (!objs.length) return;
+    if (this.mode === 'local') {
+      for (const o of objs) { const i = this[col].findIndex(x => x.id === o.id); i >= 0 ? this[col][i] = o : this[col].push(o); }
+      this.persist(); render(); return;
+    }
+    await this.multi(col, objs.map(({ id, ...rest }) => [id, rest]));
+  },
+  async removeMany(col, ids) {
+    if (!ids.length) return;
+    if (this.mode === 'local') { this[col] = this[col].filter(x => !ids.includes(x.id)); this.persist(); render(); return; }
+    await this.multi(col, ids.map(id => [id, null]));
+  },
+};
+function getConfig() {
+  if (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId) return window.FIREBASE_CONFIG;
+  try { const c = JSON.parse(localStorage.getItem(LS_CFG) || 'null'); return c && c.projectId ? c : null; } catch { return null; }
+}
+/** 콘솔에서 복사한 firebaseConfig 텍스트(JS 객체)를 관대하게 읽기 */
+function parseConfigText(text) {
+  const out = {}; const re = /["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g; let m;
+  while ((m = re.exec(text))) out[m[1]] = m[2];
+  return out.projectId && out.apiKey ? out : null;
+}
+
+/* ================= 데이터 헬퍼 ================= */
+const runnerById = id => Store.runners.find(r => r.id === id);
+const recsOf = (rid, km) => Store.records.filter(r => r.runnerId === rid && (km == null || +r.distanceKm === +km));
+const byDate = (a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0);
+function bestOf(list) { return list.reduce((b, r) => (!b || r.seconds < b.seconds) ? r : b, null); }
+function allDists() {
+  const s = new Set(DEFAULT_DISTS); Store.records.forEach(r => s.add(+r.distanceKm));
+  (ui.customDists || []).forEach(d => s.add(+d));
+  return [...s].sort((a, b) => a - b);
+}
+function lastSeen(rid) { return Store.records.filter(r => r.runnerId === rid).reduce((m, r) => r.date > m ? r.date : m, ''); }
+
+/* ================= UI 상태 ================= */
+const ui = Object.assign({ view: 'input', date: today(), dist: 5, rankDist: 5, rankPeriod: 'all', runnerId: null, runnerDist: null, customDists: [] },
+  JSON.parse(localStorage.getItem(LS_UI) || '{}'));
+ui.date = today(); ui.view = 'input';
+const entries = {};   // runnerId → 입력 문자열
+let filter = '';
+const saveUi = () => localStorage.setItem(LS_UI, JSON.stringify({ dist: ui.dist, rankDist: ui.rankDist, rankPeriod: ui.rankPeriod, customDists: ui.customDists }));
+
+function go(view, extra = {}) {
+  Object.assign(ui, extra); ui.view = view;
+  $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+  $$('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.go === (view === 'runner' ? 'runners' : view)));
+  window.scrollTo(0, 0); render();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+
+function render() {
+  const badge = $('#mode');
+  badge.textContent = Store.mode === 'firebase' ? '● 클라우드 동기화' : '로컬 모드';
+  badge.classList.toggle('on', Store.mode === 'firebase');
+  ({ input: renderInput, rank: renderRank, runners: renderRunners, runner: renderRunner, settings: renderSettings })[ui.view]();
+}
+
+/* ================= 기록 입력 ================= */
+function distChips(el, current, onPick, withAdd) {
+  el.innerHTML = allDists().map(d => `<button class="chip ${+d === +current ? 'on' : ''}" data-d="${d}">${distLabel(d)}</button>`).join('')
+    + (withAdd ? `<button class="chip ghost" data-d="add">+ 직접</button>` : '');
+  el.onclick = e => {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    if (b.dataset.d === 'add') {
+      const v = parseFloat(prompt('거리(km)를 입력하세요. 예: 2, 2.5, 21.0975', '') || '');
+      if (!(v > 0)) return;
+      if (!ui.customDists.includes(v)) ui.customDists.push(v);
+      onPick(v);
+    } else onPick(+b.dataset.d);
+    saveUi(); render();
+  };
+}
+function entryHint(rid, raw) {
+  if (!raw.trim()) return '';
+  const sec = parseTime(raw);
+  if (sec == null || sec <= 0) return `<span class="er">형식을 확인해 주세요 (예: 23:45 또는 2345)</span>`;
+  const others = recsOf(rid, ui.dist).filter(r => r.date !== ui.date);
+  const pb = bestOf(others);
+  const same = recsOf(rid, ui.dist).find(r => r.date === ui.date);
+  let h = `${fmt(sec)} · ${pace(sec, ui.dist)}`;
+  if (!pb) h += ` · <span class="pb">첫 기록 🎉</span>`;
+  else if (sec < pb.seconds) h += ` · <span class="pb">PB 경신! −${fmt(pb.seconds - sec)} 🔥</span>`;
+  else h += ` · PB보다 +${fmt(sec - pb.seconds)}`;
+  if (same) h += ` · <span class="er">이 날 기록(${fmt(same.seconds)})을 덮어씁니다</span>`;
+  return h;
+}
+function sortedRunnersForInput() {
+  return [...Store.runners].sort((a, b) => {
+    const la = lastSeen(a.id), lb = lastSeen(b.id);
+    return lb.localeCompare(la) || a.name.localeCompare(b.name, 'ko');
+  });
+}
+function renderInput() {
+  $('#in-date').value = ui.date;
+  const quick = [['오늘', today()], ['지난 화요일', lastDow(2)], ['지난 토요일', lastDow(6)]];
+  $('#date-quick').innerHTML = quick.map(([l, d]) => `<button class="chip ${ui.date === d ? 'on' : ''}" data-date="${d}">${l} <small style="font-weight:500">${dateLabel(d)}</small></button>`).join('');
+  distChips($('#dist-chips'), ui.dist, d => ui.dist = d, true);
+
+  const focusId = document.activeElement?.closest?.('.entry')?.dataset.id;
+  const caret = document.activeElement?.selectionStart;
+  const list = sortedRunnersForInput().filter(r => !filter || r.name.includes(filter));
+  $('#entry-list').innerHTML = list.length ? list.map(r => {
+    const pb = bestOf(recsOf(r.id, ui.dist));
+    const raw = entries[r.id] || '';
+    const sec = parseTime(raw);
+    return `<div class="entry" data-id="${r.id}">
+      <div class="who"><b>${esc(r.name)}</b><small>${pb ? `${distLabel(ui.dist)} PB ${fmt(pb.seconds)}` : `${distLabel(ui.dist)} 기록 없음`}</small></div>
+      <input class="t ${raw ? (sec ? 'filled' : 'err') : ''}" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="--:--" value="${esc(raw)}">
+      <div class="hint">${entryHint(r.id, raw)}</div></div>`;
+  }).join('') : `<div class="empty">${Store.runners.length ? '검색 결과가 없어요' : '등록된 선수가 없어요'}</div>`;
+  $('#entry-more').innerHTML = `<p class="muted" style="margin:10px 2px 0">명단에 없는 선수는 🔐관리 메뉴에서 등록하세요.</p>`;
+  if (focusId) { const inp = $(`.entry[data-id="${focusId}"] .t`); if (inp) { inp.focus(); try { inp.setSelectionRange(caret, caret); } catch {} } }
+  updateSaveBtn();
+}
+function updateSaveBtn() {
+  const filled = Object.entries(entries).filter(([, v]) => v.trim());
+  const bad = filled.filter(([, v]) => !(parseTime(v) > 0)).length;
+  const btn = $('#btn-save');
+  btn.disabled = !filled.length || bad > 0;
+  btn.textContent = !filled.length ? '기록을 입력하면 저장할 수 있어요'
+    : bad ? `형식 오류 ${bad}건을 고쳐주세요` : `${dateLabel(ui.date)} ${distLabel(ui.dist)} · ${filled.length}명 저장`;
+}
+$('#date-quick').onclick = e => { const b = e.target.closest('[data-date]'); if (b) { ui.date = b.dataset.date; render(); } };
+$('#in-date').onchange = e => { ui.date = e.target.value || today(); render(); };
+$('#in-filter').oninput = e => { filter = e.target.value.trim(); renderInput(); };
+$('#entry-list').addEventListener('input', e => {
+  if (!e.target.classList.contains('t')) return;
+  const row = e.target.closest('.entry'), id = row.dataset.id, v = e.target.value;
+  entries[id] = v;
+  const sec = parseTime(v);
+  e.target.classList.toggle('filled', !!v && sec > 0); e.target.classList.toggle('err', !!v.trim() && !(sec > 0));
+  row.querySelector('.hint').innerHTML = entryHint(id, v);
+  updateSaveBtn();
+});
+$('#entry-list').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.classList.contains('t')) return;
+  e.preventDefault();
+  const inputs = $$('#entry-list .t'), i = inputs.indexOf(e.target);
+  if (inputs[i + 1]) inputs[i + 1].focus(); else e.target.blur();
+});
+$('#entry-list').addEventListener('focusout', e => {
+  if (!e.target.classList.contains('t')) return;
+  const sec = parseTime(e.target.value);
+  if (sec > 0) { e.target.value = fmt(sec); entries[e.target.closest('.entry').dataset.id] = e.target.value; }
+});
+const runnerByName = name => Store.runners.find(r => r.name === name);
+
+$('#btn-save').onclick = async () => {
+  const btn = $('#btn-save'); btn.disabled = true;
+  const out = []; let pbs = 0;
+  for (const [rid, raw] of Object.entries(entries)) {
+    const sec = parseTime(raw); if (!(sec > 0) || !runnerById(rid)) continue;
+    const prev = bestOf(recsOf(rid, ui.dist).filter(r => r.date !== ui.date));
+    if (!prev || sec < prev.seconds) pbs++;
+    const same = recsOf(rid, ui.dist).find(r => r.date === ui.date);
+    out.push({ id: same?.id || uid(), runnerId: rid, runnerName: runnerById(rid).name, date: ui.date,
+      distanceKm: +ui.dist, seconds: sec, createdAt: same?.createdAt || Date.now(), updatedAt: Date.now() });
+  }
+  try {
+    await Store.putMany('records', out);
+    Object.keys(entries).forEach(k => delete entries[k]);
+    toast(`✅ ${out.length}명 저장 완료` + (pbs ? ` · PB ${pbs}명 🎉` : ''));
+    renderInput();
+  } catch (e) { console.error(e); toast('저장 실패: ' + (e.message || e)); updateSaveBtn(); }
+};
+
+/* 붙여넣기 입력 */
+$('#btn-paste').onclick = () => { const b = $('#paste-box'); b.style.display = b.style.display === 'none' ? '' : 'none'; if (b.style.display === '') $('#paste-text').focus(); };
+$('#paste-cancel').onclick = () => $('#paste-box').style.display = 'none';
+$('#paste-apply').onclick = async () => {
+  const lines = $('#paste-text').value.split(/\n/).map(l => l.trim()).filter(Boolean);
+  let ok = 0; const fails = [];
+  for (const line of lines) {
+    const m = line.match(/^(.*?)[\s,:\-–=]+([\d][\d:.'’"″′\s]*(?:시간|분|초)?[\d\s분초]*)$/) ;
+    const name = m?.[1]?.replace(/^[\d.)\s-]+/, '').trim(); const sec = m ? parseTime(m[2].trim()) : null;
+    if (!name || !(sec > 0)) { fails.push(line + '  ← 형식 확인'); continue; }
+    const cands = Store.runners.filter(r => r.name === name || r.name.replace(/\(.*\)$/, '') === name);
+    if (cands.length !== 1) { fails.push(line + (cands.length ? '  ← 동명이인, 직접 입력' : '  ← 명단에 없음')); continue; }
+    entries[cands[0].id] = fmt(sec); ok++;
+  }
+  $('#paste-box').style.display = 'none'; $('#paste-text').value = '';
+  renderInput();
+  toast(`${ok}명 채움` + (fails.length ? ` · 못 읽은 줄 ${fails.length}개` : '') + ' — 확인 후 저장을 누르세요');
+  if (fails.length) alert('다음 줄은 읽지 못했어요. 직접 입력해 주세요:\n\n' + fails.join('\n'));
+};
+
+/* ================= 랭킹 ================= */
+const PERIODS = [['all', '전체'], ['y', '올해'], ['3m', '최근 3개월'], ['1m', '최근 1개월']];
+function periodStart(p) {
+  const d = new Date();
+  if (p === 'y') return `${d.getFullYear()}-01-01`;
+  if (p === '3m') { d.setMonth(d.getMonth() - 3); return ymd(d); }
+  if (p === '1m') { d.setMonth(d.getMonth() - 1); return ymd(d); }
+  return '';
+}
+function renderRank() {
+  distChips($('#rank-dist'), ui.rankDist, d => ui.rankDist = d, false);
+  $('#rank-period').innerHTML = PERIODS.map(([k, l]) => `<button class="chip ${ui.rankPeriod === k ? 'on' : ''}" data-p="${k}">${l}</button>`).join('');
+  const from = periodStart(ui.rankPeriod);
+  const g = ui.rankGender || '';
+  $('#rank-gender').innerHTML = [['', '전체'], ['남', '남자'], ['여', '여자']].map(([k, l]) => `<button class="chip ${g === k ? 'on' : ''}" data-g="${k}">${l}</button>`).join('');
+  const recs = Store.records.filter(r => +r.distanceKm === +ui.rankDist && r.date >= from && (!g || runnerById(r.runnerId)?.gender === g));
+  const best = {};
+  recs.forEach(r => { if (!best[r.runnerId] || r.seconds < best[r.runnerId].seconds) best[r.runnerId] = r; });
+  const rows = Object.values(best).sort((a, b) => a.seconds - b.seconds);
+  const medal = ['🥇', '🥈', '🥉'];
+  $('#rank-list').innerHTML = rows.length ? rows.map((r, i) => `
+    <div data-runner="${r.runnerId}"><span class="rk">${medal[i] || i + 1}</span>
+      <div class="grow"><b>${esc(runnerById(r.runnerId)?.name || r.runnerName)}</b><span class="muted">${dateLabel(r.date)} · ${recs.filter(x => x.runnerId === r.runnerId).length}회 측정</span></div>
+      <div class="tm">${fmt(r.seconds)}<small>${pace(r.seconds, r.distanceKm)}</small></div></div>`).join('')
+    : `<div class="empty">${distLabel(ui.rankDist)} 기록이 아직 없어요</div>`;
+
+  const groups = {};
+  Store.records.forEach(r => { const k = r.date + '|' + r.distanceKm; (groups[k] ||= []).push(r); });
+  const sessions = Object.entries(groups).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12);
+  $('#session-list').innerHTML = sessions.length ? sessions.map(([k, rs]) => {
+    const [date, km] = k.split('|'); rs.sort((a, b) => a.seconds - b.seconds);
+    const pbCount = rs.filter(r => r.seconds <= Math.min(...recsOf(r.runnerId, km).filter(x => x.date <= date).map(x => x.seconds))
+      && recsOf(r.runnerId, km).some(x => x.date < date)).length;
+    return `<div class="session"><div class="row-flex"><b style="flex:1">${dateLabel(date)} · ${distLabel(km)}</b><span class="muted">${rs.length}명${pbCount ? ` · PB ${pbCount}명 🔥` : ''}</span></div>
+      <div class="names">${rs.map(r => `${esc(runnerById(r.runnerId)?.name || r.runnerName)} ${fmt(r.seconds)}`).join(' · ')}</div></div>`;
+  }).join('') : `<div class="empty">아직 저장된 훈련이 없어요</div>`;
+}
+$('#rank-period').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { ui.rankPeriod = b.dataset.p; saveUi(); renderRank(); } };
+$('#rank-gender').onclick = e => { const b = e.target.closest('[data-g]'); if (b) { ui.rankGender = b.dataset.g; renderRank(); } };
+$('#rank-list').onclick = e => { const r = e.target.closest('[data-runner]'); if (r) go('runner', { runnerId: r.dataset.runner, runnerDist: ui.rankDist }); };
+
+/* ================= 선수 목록 / 상세 ================= */
+function renderRunners() {
+  const rs = [...Store.runners].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  $('#runner-list').innerHTML = rs.length ? rs.map(r => {
+    const recs = recsOf(r.id); const last = lastSeen(r.id);
+    const dists = [...new Set(recs.map(x => +x.distanceKm))].sort((a, b) => a - b);
+    return `<div data-runner="${r.id}"><div class="grow"><b>${esc(r.name)}</b>
+      <span class="muted">${recs.length ? `${recs.length}개 기록 · ${dists.map(distLabel).join(' ')} · 최근 ${dateLabel(last)}` : '기록 없음'}</span></div><span class="muted">›</span></div>`;
+  }).join('') : `<div class="empty">선수가 없어요. ‘기록입력’ 탭에서 이름을 추가하세요.</div>`;
+}
+$('#runner-list').onclick = e => { const r = e.target.closest('[data-runner]'); if (r) go('runner', { runnerId: r.dataset.runner, runnerDist: null }); };
+
+let chart;
+function renderRunner() {
+  const r = runnerById(ui.runnerId); if (!r) return go('runners');
+  $('#rd-name').textContent = r.name;
+  const recs = recsOf(r.id);
+  const dists = [...new Set(recs.map(x => +x.distanceKm))].sort((a, b) => a - b);
+  if (!dists.includes(+ui.runnerDist)) ui.runnerDist = dists.length ? dists.reduce((a, d) => recsOf(r.id, d).length > recsOf(r.id, a).length ? d : a, dists[0]) : null;
+  $('#rd-pbs').innerHTML = dists.length ? dists.map(d => {
+    const b = bestOf(recsOf(r.id, d));
+    return `<div class="card ${+d === +ui.runnerDist ? 'on' : ''}" data-d="${d}"><div class="d">${distLabel(d)} PB</div><div class="v">${fmt(b.seconds)}</div><div class="p">${pace(b.seconds, d)} · ${dateLabel(b.date)}</div></div>`;
+  }).join('') : `<div class="empty" style="grid-column:1/-1">아직 기록이 없어요</div>`;
+
+  const list = ui.runnerDist ? recsOf(r.id, ui.runnerDist).sort(byDate) : [];
+  $('#rd-chart-title').textContent = ui.runnerDist ? `${distLabel(ui.runnerDist)} 기록 변화 (아래로 갈수록 빠름)` : '';
+  if (chart) { chart.destroy(); chart = null; }
+  $('#rd-chart').parentElement.style.display = list.length ? '' : 'none';
+  if (list.length && window.Chart) {
+    const css = getComputedStyle(document.documentElement);
+    const accent = css.getPropertyValue('--accent').trim(), sub = css.getPropertyValue('--sub').trim(), line = css.getPropertyValue('--line').trim(), good = css.getPropertyValue('--good').trim();
+    let run = Infinity; const pbFlags = list.map(x => { const p = x.seconds < run; if (p) run = x.seconds; return p; });
+    chart = new Chart($('#rd-chart'), {
+      type: 'line',
+      data: { labels: list.map(x => dateLabel(x.date)), datasets: [{ data: list.map(x => x.seconds), borderColor: accent, backgroundColor: accent, tension: .25, borderWidth: 2.5,
+        pointRadius: pbFlags.map(p => p ? 6 : 3.5), pointBackgroundColor: pbFlags.map(p => p ? good : accent), pointBorderColor: pbFlags.map(p => p ? good : accent) }] },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${fmt(c.raw)} (${pace(c.raw, ui.runnerDist)})${pbFlags[c.dataIndex] ? ' · PB' : ''}` } } },
+        scales: { y: { reverse: true, ticks: { color: sub, callback: v => fmt(v) }, grid: { color: line } }, x: { ticks: { color: sub, maxRotation: 0, autoSkip: true }, grid: { display: false } } } }
+    });
+  }
+  if (list.length >= 2) {
+    const first = list[0], last = list[list.length - 1], best = bestOf(list);
+    const diff = first.seconds - best.seconds, pct = (diff / first.seconds * 100).toFixed(1);
+    const recent = last.seconds - list[list.length - 2].seconds;
+    $('#rd-grow').innerHTML = `첫 기록 ${fmt(first.seconds)} → 최고 ${fmt(best.seconds)} : <span class="${diff > 0 ? 'up' : ''}">${diff > 0 ? `−${fmt(diff)} (${pct}% 향상) 💪` : '변화 없음'}</span><br>
+      <span class="muted">직전 대비 최근 기록: </span><span class="${recent < 0 ? 'up' : recent > 0 ? 'down' : ''}">${recent < 0 ? '−' + fmt(-recent) + ' 단축' : recent > 0 ? '+' + fmt(recent) : '동일'}</span> · 총 ${list.length}회 측정`;
+  } else $('#rd-grow').innerHTML = list.length ? '<span class="muted">기록이 2개 이상 쌓이면 성장 추이를 보여드려요</span>' : '';
+
+  const desc = [...list].reverse(); let runBest = Infinity; const pbSet = new Set();
+  list.forEach(x => { if (x.seconds < runBest) { runBest = x.seconds; pbSet.add(x.id); } });
+  $('#rd-table').innerHTML = desc.length ? `<tr><th>날짜</th><th>기록</th><th>페이스</th><th>직전 대비</th><th></th></tr>` + desc.map((x, i) => {
+    const prev = desc[i + 1]; const d = prev ? x.seconds - prev.seconds : null;
+    return `<tr><td>${dateLabel(x.date)}<span class="muted"> ${x.date.slice(0, 4)}</span></td><td><b>${fmt(x.seconds)}</b>${pbSet.has(x.id) && prev ? '<span class="tag">PB</span>' : ''}</td><td>${pace(x.seconds, x.distanceKm)}</td>
+      <td class="${d < 0 ? 'up' : d > 0 ? 'down' : ''}">${d == null ? '-' : d < 0 ? '−' + fmt(-d) : d > 0 ? '+' + fmt(d) : '±0'}</td><td class="x admin-only"><button class="iconbtn" data-del="${x.id}" title="삭제">✕</button></td></tr>`;
+  }).join('') : `<tr><td class="empty">기록 없음</td></tr>`;
+}
+$('#rd-pbs').onclick = e => { const c = e.target.closest('[data-d]'); if (c) { ui.runnerDist = +c.dataset.d; renderRunner(); } };
+$('#rd-table').onclick = async e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const rec = Store.records.find(x => x.id === b.dataset.del);
+  if (rec && confirm(`${dateLabel(rec.date)} ${distLabel(rec.distanceKm)} ${fmt(rec.seconds)} 기록을 삭제할까요?`)) { await Store.removeMany('records', [rec.id]); toast('삭제했어요'); }
+};
+$('#btn-rename').onclick = async () => {
+  const r = runnerById(ui.runnerId); const n = prompt('새 이름', r.name)?.trim();
+  if (!n || n === r.name) return;
+  if (Store.runners.some(x => x.name === n)) return alert('같은 이름의 선수가 이미 있어요');
+  await Store.putMany('runners', [{ ...r, name: n }]);
+  await Store.putMany('records', recsOf(r.id).map(x => ({ ...x, runnerName: n })));
+};
+async function deleteRunner(r) {
+  const n = recsOf(r.id).length;
+  if (!confirm(`${r.name} 선수${n ? `와 기록 ${n}개` : ''}를 삭제할까요? 되돌릴 수 없어요.`)) return false;
+  await Store.removeMany('records', recsOf(r.id).map(x => x.id));
+  await Store.removeMany('runners', [r.id]);
+  toast(`${r.name} 삭제됨`); return true;
+}
+$('#btn-delrunner').onclick = async () => { if (await deleteRunner(runnerById(ui.runnerId))) go('runners'); };
+
+/* ================= 관리자 ================= */
+const isAdmin = () => sessionStorage.getItem('tt-admin') === '1';
+function applyAdmin() { document.body.classList.toggle('admin', isAdmin()); }
+applyAdmin();
+$('#admin-unlock').onclick = () => {
+  if ($('#admin-pin').value === String(window.ADMIN_PIN)) { sessionStorage.setItem('tt-admin', '1'); $('#admin-pin').value = ''; applyAdmin(); render(); }
+  else { toast('비밀번호가 맞지 않아요'); $('#admin-pin').select(); }
+};
+$('#admin-pin').onkeydown = e => { if (e.key === 'Enter') $('#admin-unlock').click(); };
+$('#admin-lockbtn').onclick = () => { sessionStorage.removeItem('tt-admin'); applyAdmin(); render(); };
+
+async function addRunners(list) {   // [{name, gender}]
+  const fresh = [], dup = [];
+  for (const { name, gender } of list) {
+    const n = name.trim(); if (!n) continue;
+    if (runnerByName(n) || fresh.some(r => r.name === n)) { dup.push(n); continue; }
+    fresh.push({ id: uid(), name: n, gender: gender || '', createdAt: Date.now() });
+  }
+  await Store.putMany('runners', fresh);
+  return { added: fresh.length, dup };
+}
+$('#ad-add').onclick = async () => {
+  const name = $('#ad-name').value.trim(); if (!name) return $('#ad-name').focus();
+  const { added } = await addRunners([{ name, gender: $('#ad-gender').value }]);
+  toast(added ? `${name} 등록됨` : '같은 이름이 이미 있어요 (동명이인은 "이름(생년)"처럼 구분)');
+  if (added) { $('#ad-name').value = ''; $('#ad-gender').value = ''; $('#ad-name').focus(); }
+};
+$('#ad-name').onkeydown = e => { if (e.key === 'Enter') $('#ad-add').click(); };
+$('#ad-bulkbtn').onclick = async () => {
+  const list = $('#ad-bulk').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const m = l.match(/^(.+?)[\s,\t]+(남|여)\s*$/); return m ? { name: m[1], gender: m[2] } : { name: l, gender: '' };
+  });
+  if (!list.length) return;
+  const { added, dup } = await addRunners(list);
+  $('#ad-bulk').value = '';
+  toast(`${added}명 등록` + (dup.length ? ` · 이미 있는 이름 ${dup.length}명 건너뜀` : ''));
+};
+$('#ad-filter').oninput = () => renderAdminList();
+function renderAdminList() {
+  const f = $('#ad-filter').value.trim();
+  const all = [...Store.runners].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const rs = all.filter(r => !f || r.name.includes(f));
+  $('#ad-count').textContent = `등록 선수 ${all.length}명` + (f ? ` · 검색 ${rs.length}명` : '');
+  $('#ad-list').innerHTML = rs.slice(0, 300).map(r => `<div data-id="${r.id}" style="cursor:default">
+    <div class="grow"><b>${esc(r.name)}<span class="g">${esc(r.gender || '')}</span></b><span class="muted">${recsOf(r.id).length}개 기록</span></div>
+    <button class="btn sec small" data-act="gender">성별</button><button class="btn sec small" data-act="rename">이름</button><button class="btn danger small" data-act="del">삭제</button></div>`).join('');
+}
+$('#ad-list').onclick = async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const r = runnerById(b.closest('[data-id]').dataset.id); if (!r) return;
+  if (b.dataset.act === 'gender') await Store.putMany('runners', [{ ...r, gender: r.gender === '남' ? '여' : r.gender === '여' ? '' : '남' }]);
+  if (b.dataset.act === 'rename') { ui.runnerId = r.id; $('#btn-rename').click(); }
+  if (b.dataset.act === 'del') { ui.runnerId = r.id; await deleteRunner(r); }
+};
+
+/* ================= 설정 ================= */
+function renderSettings() {
+  $('#admin-lock').style.display = isAdmin() ? 'none' : '';
+  $('#admin-body').style.display = isAdmin() ? '' : 'none';
+  if (!isAdmin()) return;
+  renderAdminList();
+  const cfg = getConfig();
+  $('#set-status').innerHTML = Store.mode === 'firebase'
+    ? `<div class="tip" style="background:var(--good-soft)">✅ 파이어베이스 <b>${esc(cfg?.projectId)}</b> 에 연결되어 실시간 동기화 중입니다.</div>`
+    : `<div class="tip">현재 <b>로컬 모드</b>입니다. 기록이 이 브라우저에만 저장돼요. 팀이 함께 쓰려면 파이어베이스를 연결하세요.</div>`;
+  $('#set-clear').style.display = localStorage.getItem(LS_CFG) ? '' : 'none';
+  $('#set-sample').style.display = Store.mode === 'local' ? '' : 'none';
+}
+$('#set-save').onclick = async () => {
+  const cfg = parseConfigText($('#set-config').value);
+  if (!cfg) return alert('apiKey 와 projectId 가 포함된 firebaseConfig 를 붙여넣어 주세요.');
+  toast('연결 중…');
+  try {
+    await Store.connect(cfg);
+    localStorage.setItem(LS_CFG, JSON.stringify(cfg));
+    $('#set-config').value = ''; toast('✅ 파이어베이스 연결 완료'); render();
+  } catch (e) { console.error(e); alert('연결 실패: ' + (e.code || e.message) + '\n\nRealtime Database 주소(databaseURL)가 들어있는지, 보안 규칙(database.rules.json)을 게시했는지 확인하세요.'); }
+};
+$('#set-clear').onclick = () => { localStorage.removeItem(LS_CFG); location.reload(); };
+$('#set-csv').onclick = () => {
+  const rows = [['날짜', '이름', '거리(km)', '기록', '초', '페이스(/km)']].concat(
+    [...Store.records].sort(byDate).map(r => [r.date, runnerById(r.runnerId)?.name || r.runnerName, r.distanceKm, fmt(r.seconds), r.seconds, fmt(Math.round(r.seconds / r.distanceKm))]));
+  const csv = '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `TT기록_${today()}.csv`; a.click(); URL.revokeObjectURL(a.href);
+};
+$('#set-sample').onclick = async () => {
+  if (!confirm('샘플 선수 6명과 4개월치 기록을 추가할까요?')) return;
+  const names = [['김철수', 290], ['이영희', 315], ['박민수', 270], ['최지은', 340], ['정우성', 300], ['한소희', 330]];
+  const runners = names.map(([name]) => ({ id: uid(), name, createdAt: Date.now() }));
+  const recs = []; const d = new Date(); d.setMonth(d.getMonth() - 4); let i = 0;
+  while (d <= new Date()) {
+    if (d.getDay() === 2 || d.getDay() === 6) {
+      const km = [1, 3, 5, 10][i++ % 4]; const weeks = recs.length / 20;
+      runners.forEach((r, j) => {
+        if (Math.random() < .2) return;
+        const base = names[j][1] * Math.pow(km, 1.06) * (1 - Math.min(weeks, 18) * .004);
+        recs.push({ id: uid(), runnerId: r.id, runnerName: r.name, date: ymd(d), distanceKm: km, seconds: Math.round(base * (1 + (Math.random() - .4) * .05)), createdAt: Date.now() });
+      });
+    }
+    d.setDate(d.getDate() + 1);
+  }
+  await Store.putMany('runners', runners); await Store.putMany('records', recs);
+  toast(`샘플 ${recs.length}개 기록 추가`); go('rank');
+};
+
+Store.init();
+</script>
+</body>
+</html>
