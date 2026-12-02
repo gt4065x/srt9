@@ -116,6 +116,20 @@ td.x{text-align:right;width:30px}
 .session .names{font-size:13px;color:var(--sub);margin-top:2px}
 .empty{text-align:center;color:var(--sub);padding:28px 10px}
 body:not(.admin) .admin-only{display:none!important}
+.entry .who{cursor:pointer}
+.entry .who b::after{content:" 📈";font-size:12px;opacity:.55}
+#sheet[hidden]{display:none}
+#sheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center}
+.sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.sheet-card{position:relative;width:100%;max-width:640px;max-height:88vh;overflow:auto;background:var(--card);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sh-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.sh-stats>div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.sh-stats .d{font-size:11px;color:var(--sub);font-weight:600}
+.sh-stats .v{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.sh-stats .p{font-size:11.5px;color:var(--sub)}
+.sh-recent{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.sh-recent b{color:var(--ink)}
 .g{font-size:11px;font-weight:700;color:var(--sub);margin-left:4px}
 
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -259,6 +273,18 @@ nav.tabs button.on{color:var(--accent)}
   <button data-go="runners"><i>👟</i>선수</button>
   <button data-go="settings"><i>🔐</i>관리</button>
 </div></nav>
+<div id="sheet" hidden>
+  <div class="sheet-bg"></div>
+  <div class="sheet-card" role="dialog" aria-modal="true">
+    <div class="row-flex"><h2 id="sh-title" style="margin:0;flex:1;font-size:19px"></h2><button class="iconbtn" id="sh-close" aria-label="닫기" style="font-size:20px">✕</button></div>
+    <div class="sh-stats" id="sh-stats"></div>
+    <div class="chartbox" id="sh-chartbox" style="height:210px"><canvas id="sh-chart"></canvas></div>
+    <div class="empty" id="sh-empty">이 거리 기록이 아직 없어요</div>
+    <p class="muted" id="sh-note" style="margin:6px 0 0"></p>
+    <div class="sh-recent" id="sh-recent"></div>
+    <button class="btn sec" id="sh-more" style="width:100%;margin-top:12px">전체 기록 보기 →</button>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -585,7 +611,7 @@ function renderRank() {
 }
 $('#rank-period').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { ui.rankPeriod = b.dataset.p; saveUi(); renderRank(); } };
 $('#rank-gender').onclick = e => { const b = e.target.closest('[data-g]'); if (b) { ui.rankGender = b.dataset.g; renderRank(); } };
-$('#rank-list').onclick = e => { const r = e.target.closest('[data-runner]'); if (r) go('runner', { runnerId: r.dataset.runner, runnerDist: ui.rankDist }); };
+$('#rank-list').onclick = e => { const r = e.target.closest('[data-runner]'); if (r) openTrend(r.dataset.runner, ui.rankDist); };
 
 /* ================= 선수 목록 / 상세 ================= */
 function renderRunners() {
@@ -600,6 +626,50 @@ function renderRunners() {
 $('#runner-list').onclick = e => { const r = e.target.closest('[data-runner]'); if (r) go('runner', { runnerId: r.dataset.runner, runnerDist: null }); };
 
 let chart;
+/** 날짜순 기록 목록으로 선그래프. 최근 showN개만 그리되 PB 표시는 전체 이력 기준 */
+function trendChart(canvas, list, km, showN = Infinity) {
+  if (!window.Chart) return null;
+  const css = getComputedStyle(document.documentElement);
+  const accent = css.getPropertyValue('--accent').trim(), sub = css.getPropertyValue('--sub').trim(), line = css.getPropertyValue('--line').trim(), good = css.getPropertyValue('--good').trim();
+  let run = Infinity; const allFlags = list.map(x => { const p = x.seconds < run; if (p) run = x.seconds; return p; });
+  const start = Math.max(0, list.length - showN), pts = list.slice(start), pbFlags = allFlags.slice(start);
+  return new Chart(canvas, {
+    type: 'line',
+    data: { labels: pts.map(x => dateLabel(x.date)), datasets: [{ data: pts.map(x => x.seconds), borderColor: accent, backgroundColor: accent, tension: .25, borderWidth: 2.5,
+      pointRadius: pbFlags.map(p => p ? 6 : 3.5), pointBackgroundColor: pbFlags.map(p => p ? good : accent), pointBorderColor: pbFlags.map(p => p ? good : accent) }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${fmt(c.raw)} (${pace(c.raw, km)})${pbFlags[c.dataIndex] ? ' · PB' : ''}` } } },
+      scales: { y: { reverse: true, grace: '5%', ticks: { color: sub, callback: v => fmt(v) }, grid: { color: line } }, x: { ticks: { color: sub, maxRotation: 0, autoSkip: true }, grid: { display: false } } } }
+  });
+}
+
+/* ================= 추세 팝업 (이름 클릭) ================= */
+let sheetChart, sheetRid = null, sheetKm = null;
+function openTrend(rid, km) {
+  const r = runnerById(rid); if (!r) return;
+  sheetRid = rid; sheetKm = km;
+  const list = recsOf(rid, km).sort(byDate);
+  const recent = list.slice(-10), best = bestOf(list), last = list[list.length - 1];
+  $('#sh-title').innerHTML = `${esc(r.name)} <span class="muted" style="font-weight:600">· ${distLabel(km)}</span>`;
+  $('#sh-stats').innerHTML = list.length ? [
+    ['PB', fmt(best.seconds), `${pace(best.seconds, km)} · ${dateLabel(best.date)}`],
+    ['최근', fmt(last.seconds), dateLabel(last.date)],
+    ['측정', `${list.length}회`, list.length >= 2 ? (() => { const d = last.seconds - list[list.length - 2].seconds; return d < 0 ? `<span class="up">직전 −${fmt(-d)}</span>` : d > 0 ? `<span class="down">직전 +${fmt(d)}</span>` : '직전과 동일'; })() : '첫 기록'],
+  ].map(([l, v, s]) => `<div><div class="d">${l}</div><div class="v">${v}</div><div class="p">${s}</div></div>`).join('') : '';
+  if (sheetChart) { sheetChart.destroy(); sheetChart = null; }
+  $('#sh-chartbox').style.display = list.length ? '' : 'none';
+  $('#sh-empty').style.display = list.length ? 'none' : '';
+  $('#sh-note').textContent = list.length > 10 ? `최근 10회 (전체 ${list.length}회 중)` : list.length ? '아래로 갈수록 빠른 기록 · 초록 점 = PB' : '';
+  $('#sh-recent').innerHTML = [...recent].reverse().map(x => `<span>${dateLabel(x.date)} <b>${fmt(x.seconds)}</b></span>`).join('');
+  $('#sheet').hidden = false; document.body.style.overflow = 'hidden';
+  if (list.length) sheetChart = trendChart($('#sh-chart'), list, km, 10);
+}
+function closeTrend() { $('#sheet').hidden = true; document.body.style.overflow = ''; sheetRid = null; if (sheetChart) { sheetChart.destroy(); sheetChart = null; } }
+$('#sheet').addEventListener('click', e => {
+  if (e.target.matches('.sheet-bg, #sh-close')) closeTrend();
+  if (e.target.id === 'sh-more') { const id = sheetRid, km = sheetKm; closeTrend(); go('runner', { runnerId: id, runnerDist: km }); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeTrend(); });
+$('#entry-list').addEventListener('click', e => { const w = e.target.closest('.who'); if (w) openTrend(w.closest('.entry').dataset.id, ui.dist); });
 function renderRunner() {
   const r = runnerById(ui.runnerId); if (!r) return go('runners');
   $('#rd-name').textContent = r.name;
@@ -615,18 +685,7 @@ function renderRunner() {
   $('#rd-chart-title').textContent = ui.runnerDist ? `${distLabel(ui.runnerDist)} 기록 변화 (아래로 갈수록 빠름)` : '';
   if (chart) { chart.destroy(); chart = null; }
   $('#rd-chart').parentElement.style.display = list.length ? '' : 'none';
-  if (list.length && window.Chart) {
-    const css = getComputedStyle(document.documentElement);
-    const accent = css.getPropertyValue('--accent').trim(), sub = css.getPropertyValue('--sub').trim(), line = css.getPropertyValue('--line').trim(), good = css.getPropertyValue('--good').trim();
-    let run = Infinity; const pbFlags = list.map(x => { const p = x.seconds < run; if (p) run = x.seconds; return p; });
-    chart = new Chart($('#rd-chart'), {
-      type: 'line',
-      data: { labels: list.map(x => dateLabel(x.date)), datasets: [{ data: list.map(x => x.seconds), borderColor: accent, backgroundColor: accent, tension: .25, borderWidth: 2.5,
-        pointRadius: pbFlags.map(p => p ? 6 : 3.5), pointBackgroundColor: pbFlags.map(p => p ? good : accent), pointBorderColor: pbFlags.map(p => p ? good : accent) }] },
-      options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${fmt(c.raw)} (${pace(c.raw, ui.runnerDist)})${pbFlags[c.dataIndex] ? ' · PB' : ''}` } } },
-        scales: { y: { reverse: true, ticks: { color: sub, callback: v => fmt(v) }, grid: { color: line } }, x: { ticks: { color: sub, maxRotation: 0, autoSkip: true }, grid: { display: false } } } }
-    });
-  }
+  if (list.length) chart = trendChart($('#rd-chart'), list, ui.runnerDist);
   if (list.length >= 2) {
     const first = list[0], last = list[list.length - 1], best = bestOf(list);
     const diff = first.seconds - best.seconds, pct = (diff / first.seconds * 100).toFixed(1);
